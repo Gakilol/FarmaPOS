@@ -1,0 +1,50 @@
+# Dependencias
+node_modules/
+
+# Next.js
+.next/
+dist/
+out/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Datos sensibles y almacenamiento efímero
+backups/
+uploads/
+.codex-audit/
+*.dump
+*.sql.gz
+*.sql.bak
+*.backup
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Prisma (por si usas sqlite alguna vez)
+prisma/*.db
+prisma/*.db-journal
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Build Info Cache
+*.tsbuildinfo
+
+.vercel/

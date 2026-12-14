@@ -1,0 +1,401 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* ══════════════════════════════════════
+   MODO CLARO
+   ══════════════════════════════════════ */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --background: #f9f7f1;
+  --foreground: #1b2924;
+  --card: #ffffff;
+  --card-foreground: #1b2924;
+  --popover: #ffffff;
+  --popover-foreground: #17211d;
+  --primary: #154f41;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f2eb;
+  --secondary-foreground: #40524a;
+  --muted: #eaf0ed;
+  --muted-foreground: #53675d;
+  --accent: #e8f2eb;
+  --accent-foreground: #154f41;
+  --destructive: #c2413b;
+  --destructive-foreground: #ffffff;
+  --border: #dce6e1;
+  --input: #7c9287;
+  --ring: #154f41;
+  --chart-1: #154f41;
+  --chart-2: #b7791f;
+  --chart-3: #4b6b5d;
+  --chart-4: #d97706;
+  --chart-5: #c2413b;
+  --radius: 0.75rem;
+  --sidebar-bg: #ffffff;
+  --sidebar-foreground: #40524a;
+  --sidebar-border: #dce5e0;
+  --sidebar-hover: #e7f1ed;
+  --sidebar-active: #154f41;
+  --shadow-x: 0px;
+  --shadow-y: 4px;
+  --shadow-blur: 20px;
+  --shadow-spread: 0px;
+  --shadow-opacity: 0.06;
+  --shadow-color: #000000;
+}
+
+/* ══════════════════════════════════════
+   MODO OSCURO
+   ══════════════════════════════════════ */
+.dark {
+  --background: #0d1513;
+  --foreground: #e5ece8;
+  --card: #111c19;
+  --card-foreground: #e5ece8;
+  --popover: #15221e;
+  --popover-foreground: #e5ece8;
+  --primary: #45b8aa;
+  --primary-foreground: #071c18;
+  --secondary: #182622;
+  --secondary-foreground: #c8d6d0;
+  --muted: #192722;
+  --muted-foreground: #91a49b;
+  --accent: #17342d;
+  --accent-foreground: #9ad8ce;
+  --destructive: #e06b64;
+  --destructive-foreground: #ffffff;
+  --border: rgba(190, 218, 206, 0.12);
+  --input: #638276;
+  --ring: #45b8aa;
+  --chart-1: #45b8aa;
+  --chart-2: #d6a34a;
+  --chart-3: #86a99a;
+  --chart-4: #e09a32;
+  --chart-5: #e06b64;
+  --sidebar-bg: #0d1513;
+  --sidebar-foreground: #91a49b;
+  --sidebar-border: rgba(190, 218, 206, 0.12);
+  --sidebar-hover: rgba(69, 184, 170, 0.08);
+  --sidebar-active: #45b8aa;
+  --shadow-x: 0px;
+  --shadow-y: 4px;
+  --shadow-blur: 30px;
+  --shadow-spread: 0px;
+  --shadow-opacity: 0.3;
+  --shadow-color: #000000;
+}
+
+@theme inline {
+  --font-sans: "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar-bg);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--primary);
+  --color-sidebar-primary-foreground: var(--primary-foreground);
+  --color-sidebar-accent: var(--accent);
+  --color-sidebar-accent-foreground: var(--accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--ring);
+  --font-serif: "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --shadow-2xs: var(--shadow-x) var(--shadow-y) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
+  --shadow-xs: var(--shadow-x) var(--shadow-y) var(--shadow-blur) var(--shadow-spread) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
+  --shadow-sm: var(--shadow-x) var(--shadow-y) calc(var(--shadow-blur) * 1.5) var(--shadow-spread) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
+  --shadow-md: calc(var(--shadow-x) * 2) calc(var(--shadow-y) * 2) calc(var(--shadow-blur) * 3) calc(var(--shadow-spread) - 1px) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
+  --shadow-lg: calc(var(--shadow-x) * 4) calc(var(--shadow-y) * 4) calc(var(--shadow-blur) * 5) calc(var(--shadow-spread) - 3px) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
+  --shadow-xl: calc(var(--shadow-x) * 6) calc(var(--shadow-y) * 6) calc(var(--shadow-blur) * 7) calc(var(--shadow-spread) - 5px) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 100%), transparent);
+  --shadow-2xl: calc(var(--shadow-x) * 8) calc(var(--shadow-y) * 8) calc(max(0px, var(--shadow-blur) * 9 - 8px)) calc(var(--shadow-spread) - 12px) color-mix(in srgb, var(--shadow-color) calc(var(--shadow-opacity) * 250%), transparent);
+  --shadow: var(--shadow-md);
+  --color-shadow-color: var(--shadow-color);
+  --shadow-opacity: var(--shadow-opacity);
+  --shadow-spread: var(--shadow-spread);
+  --shadow-blur: var(--shadow-blur);
+  --shadow-y: var(--shadow-y);
+  --shadow-x: var(--shadow-x);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-family: "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  }
+  button, input, select, textarea { font: inherit; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ══════════════════════════════════════
+   CUSTOM UTILITIES
+   ══════════════════════════════════════ */
+
+/* Glassmorphism card */
+.glass-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.dark .glass-card {
+  box-shadow: none;
+}
+
+/* Glow effect on hover */
+.glow-hover {
+  transition: box-shadow 0.3s ease, transform 0.2s ease;
+}
+.glow-hover:hover {
+  box-shadow: 0 2px 12px rgba(17, 64, 49, 0.09);
+}
+
+.dark .glow-hover:hover {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* Smooth page transitions */
+.page-transition {
+  animation: fadeSlideIn 180ms var(--ease-out);
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Gradient text */
+.gradient-text {
+  color: var(--primary);
+}
+
+/* Estructura compartida de las vistas operativas. */
+main.flex-1.overflow-auto > div:first-child,
+main.flex-1.overflow-y-auto > div:first-child {
+  max-width: 1480px;
+  margin-inline: auto;
+}
+
+main.flex-1.overflow-auto h1,
+main.flex-1.overflow-y-auto h1 {
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+main.flex-1.overflow-auto h1 > svg,
+main.flex-1.overflow-y-auto h1 > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/* Values stay immediately readable in operational views. */
+.progress-bar {
+  transition: none;
+}
+
+/* Shared interaction language; no layout motion on operational controls. */
+::selection { background: var(--accent); color: var(--accent-foreground); }
+input, textarea { caret-color: var(--primary); }
+[data-slot="table"] { font-variant-numeric: tabular-nums; }
+[data-slot="table-header"] { background: var(--secondary); }
+[data-slot="table-row"]:focus-within { background: var(--accent); }
+[data-slot="card-title"] { line-height: 1.35; letter-spacing: -0.02em; }
+[data-slot="button"], [data-slot="input"], [data-slot="textarea"],
+[data-slot="select-trigger"], .workspace-nav a, .workspace-nav summary {
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: ease;
+}
+[data-slot="button"]:active:not(:disabled) { filter: brightness(0.96); }
+[data-slot="dialog-content"], [data-slot="alert-dialog-content"] {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1rem;
+  animation-timing-function: var(--ease-out);
+}
+[data-slot="sheet-content"] { animation-timing-function: var(--ease-drawer); }
+[data-slot="dialog-overlay"], [data-slot="sheet-overlay"] {
+  animation-duration: 200ms;
+  animation-timing-function: var(--ease-out);
+}
+.workspace-nav a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.workspace-nav summary { font-weight: 600; }
+.workspace-nav, [data-slot="table-container"] {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
+}
+.login-layout { display: grid; min-height: 100dvh; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
+.login-welcome { display: flex; flex-direction: column; justify-content: space-between; gap: 3rem; padding: clamp(2rem, 5vw, 5rem); background: #124c40; color: #f0faf5; }
+.login-brand { display: flex; align-items: center; gap: .8rem; font-size: 1.5rem; font-weight: 650; letter-spacing: -.03em; }
+.login-welcome h2 { font-size: clamp(2.2rem, 4vw, 4rem); line-height: 1.12; letter-spacing: -.035em; font-weight: 550; text-wrap: balance; }
+.login-welcome p { max-width: 32ch; margin-top: 1.5rem; color: #c3e2d7; line-height: 1.7; }
+.login-welcome ul { list-style: none; padding: 0; margin-top: 2.5rem; }
+.login-welcome li { padding: .85rem 0; border-top: 1px solid #397063; font-size: .9rem; }
+.login-welcome .login-welcome-footer { font-size: .8rem; }
+.login-form-panel { display: flex; align-items: center; justify-content: center; padding: 3rem 1.5rem; }
+@media (max-width: 900px) {
+  .login-layout { grid-template-columns: 1fr; }
+  .login-welcome { display: none; }
+  .login-form-panel { padding: 2rem 1rem; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .workspace-nav a:not([aria-current="page"]):hover { background: var(--accent); color: var(--accent-foreground); }
+  .module-shortcut > svg { transition: transform 150ms var(--ease-out); }
+  .module-shortcut:hover > svg { transform: translate(2px, -2px); }
+}
+
+/* Custom scrollbar */
+.dark ::-webkit-scrollbar {
+  width: 6px;
+}
+.dark ::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.5);
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(51, 65, 85, 0.6);
+  border-radius: 3px;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(71, 85, 105, 0.8);
+}
+
+/* ══════════════════════════════════════
+   ESTILOS DE IMPRESIÓN PARA PDF / REPORTES
+   ══════════════════════════════════════ */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 12pt;
+    margin: 0;
+    padding: 0;
+  }
+  
+  /* Ocultar barra de navegación, filtros y botones */
+  aside,
+  header,
+  .no-print,
+  button,
+  .button-group,
+  input,
+  select,
+  button[role="tab"],
+  .border-b,
+  main > div > div:nth-of-type(1) > div:last-child {
+    display: none !important;
+  }
+
+  /* Ajustar contenedor principal y eliminar márgenes de pantalla */
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  .p-4, .pt-16, .md\:p-8, .md\:pt-8 {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Estilos para las tarjetas del reporte */
+  .glass-card,
+  .card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin-bottom: 20px !important;
+    padding: 0 !important;
+  }
+
+  /* Evitar saltos de página dentro de las tablas y títulos */
+  h1, h2, h3 {
+    color: #000000 !important;
+    page-break-after: avoid;
+    margin-top: 10px !important;
+    margin-bottom: 10px !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin-top: 15px !important;
+  }
+
+  th, td {
+    border: 1px solid #9ca3af !important;
+    padding: 8px 12px !important;
+    text-align: left !important;
+    font-size: 10pt !important;
+    color: #000000 !important;
+  }
+
+  th {
+    background-color: #e5e7eb !important;
+    font-weight: bold !important;
+  }
+
+  tr {
+    page-break-inside: avoid;
+  }
+
+  /* Desactivar contenedores de gráficos dinámicos en impresión */
+  .recharts-responsive-container,
+  .h-\[300px\] {
+    display: none !important;
+  }
+}

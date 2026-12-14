@@ -1,0 +1,3 @@
+CREATE TYPE "UnidadBaseProducto" AS ENUM ('UNIDAD', 'BOTELLA', 'FRASCO', 'SOBRE', 'TABLETA', 'CAPSULA');
+
+ALTER TABLE "Producto" ADD COLUMN "unidadBase" "UnidadBaseProducto" NOT NULL DEFAULT 'UNIDAD';

@@ -1,0 +1,2 @@
+ALTER TABLE "Cita" ADD COLUMN "duracion" INTEGER NOT NULL DEFAULT 30;
+ALTER TABLE "Cita" ADD CONSTRAINT "Cita_duracion_check" CHECK ("duracion" BETWEEN 5 AND 480);

@@ -1,0 +1,33 @@
+import assert from "node:assert/strict"
+import { compactChatHistory, detectLocalIntent, formatLocalToolResult, resolveLocalFollowup } from "../lib/ia/local-assistant"
+import { ChatRequestSchema, GetProductsNearExpirationSchema, SearchProductsSchema } from "../lib/ia/schemas"
+import { getDashboardPeriodRange } from "../lib/dashboard-period"
+
+const inventory = detectLocalIntent("Hazme un reportes de todo mi inventario")
+assert.equal(inventory.toolName, "searchProducts")
+assert.equal(inventory.args?.query, "")
+const syrup = detectLocalIntent("necesito que me listes todos los productos que tienen presentacion en jarabe")
+assert.equal(syrup.toolName, "searchProducts")
+assert.equal(syrup.args?.query, "jarabe")
+const expiry = detectLocalIntent("listame los productos que se vencen antes del 2028")
+assert.equal(expiry.toolName, "getProductsNearExpiration")
+assert.equal(expiry.args?.fechaAntes, "2028-01-01")
+assert.equal(GetProductsNearExpirationSchema.safeParse(expiry.args).success, true)
+assert.equal(GetProductsNearExpirationSchema.safeParse({ fechaAntes: "2028-02-30" }).success, false)
+assert.equal(SearchProductsSchema.safeParse(inventory.args).success, true)
+assert.equal(detectLocalIntent("Lista mi inventario pagina 3").args?.offset, 60)
+assert.equal(detectLocalIntent(resolveLocalFollowup([{ role: "user", content: "Lista mi inventario" }, { role: "assistant", content: "Página 1" }, { role: "user", content: "página 2" }])).args?.offset, 30)
+assert.equal(ChatRequestSchema.safeParse({ messages: [{ role: "assistant", content: "a".repeat(3000) }, { role: "user", content: "¿Y los jarabes?" }] }).success, true)
+assert.equal(ChatRequestSchema.safeParse({ messages: [{ role: "user", content: "a".repeat(2501) }] }).success, false)
+const history = compactChatHistory(Array.from({ length: 20 }, (_, index) => ({ role: index % 2 ? "user" as const : "assistant" as const, content: index % 2 ? "Continúa" : "a".repeat(20000) })))
+assert.equal(history[0].role, "user")
+assert.equal(history.at(-1)?.content, "Continúa")
+assert.equal(ChatRequestSchema.safeParse({ messages: history }).success, true)
+assert.equal(detectLocalIntent("Citas del 2027-05-04").args?.fecha, "2027-05-04")
+const report = formatLocalToolResult(inventory, { ok: true, data: [{ id: 1, nombre: "Suero", stockActual: 48, precioVenta: 10 }], meta: { total: 31, offset: 0, limit: 30 } }, "EMPLEADO")
+assert.match(report, /31/)
+assert.match(report, /página 2/)
+const range = getDashboardPeriodRange("semanal", "2026-06-23")
+assert.equal(range.current.endDate, "2026-06-23")
+assert.equal(range.current.startDate, "2026-06-17")
+console.log("Consultas de las capturas, paginación y fechas verificadas")

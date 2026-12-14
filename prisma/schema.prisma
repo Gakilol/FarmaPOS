@@ -1,0 +1,1175 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+// ===== ROLES Y USUARIOS =====
+model Rol {
+  id       Int       @id @default(autoincrement())
+  nombre   String    @unique
+  usuarios Usuario[]
+}
+
+model Usuario {
+  id             Int       @id @default(autoincrement())
+  nombreCompleto String
+  correo         String    @unique
+  passwordHash   String
+  idRol          Int
+  rol            Rol       @relation(fields: [idRol], references: [id])
+  activo         Boolean   @default(true)
+  esDatoPrueba   Boolean   @default(false)
+  eliminadoEn    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  compras                Compra[]
+  ventas                 Venta[]
+  auditoriaLogs          AuditoriaLog[]
+  movimientos            MovimientoInventario[]
+  devoluciones           DevolucionProveedor[]
+  atenciones             AtencionPodologica[]
+  citasAsignadas         Cita[]
+  recetas                Receta[]
+  descuentos             Descuento[]
+  examenes               ExamenPaciente[]
+  cajas                  CajaSesion[]
+  movimientosCaja        CajaMovimiento[]
+  accesosPacienteCreados AccesoPaciente[]
+  iaConversaciones       IAConversacion[]
+  iaImportaciones        IAImportacionProducto[]
+  ordenesCompraCreadas   OrdenCompra[]            @relation("OrdenCompraCreadaPor")
+  ordenesCompraAprobadas OrdenCompra[]            @relation("OrdenCompraAprobadaPor")
+  ventasPausadas         VentaPausada[]
+  devolucionesVenta      DevolucionVenta[]
+  comunicacionesCliente  ComunicacionCliente[]
+  movimientosFidelidad   MovimientoFidelizacion[]
+}
+
+// ===== ASISTENTE IA: HISTORIAL E IMPORTACIONES =====
+model IAConversacion {
+  id          String                  @id @default(cuid())
+  idUsuario   Int
+  usuario     Usuario                 @relation(fields: [idUsuario], references: [id], onDelete: Cascade)
+  titulo      String                  @default("Nueva conversación")
+  mensajes    IAMensaje[]
+  importaciones IAImportacionProducto[]
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  @@index([idUsuario, updatedAt])
+}
+
+model IAMensaje {
+  id             String         @id @default(cuid())
+  idConversacion String
+  conversacion   IAConversacion @relation(fields: [idConversacion], references: [id], onDelete: Cascade)
+  rol            String
+  contenido      String         @db.Text
+  metadata       Json?
+  createdAt      DateTime       @default(now())
+
+  @@index([idConversacion, createdAt])
+}
+
+model IAImportacionProducto {
+  id             String          @id @default(cuid())
+  idUsuario      Int
+  usuario        Usuario         @relation(fields: [idUsuario], references: [id], onDelete: Cascade)
+  idConversacion String?
+  conversacion   IAConversacion? @relation(fields: [idConversacion], references: [id], onDelete: SetNull)
+  archivo        String
+  estado         String          @default("BORRADOR")
+  filas          Json
+  resumen        Json?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([idUsuario, estado, updatedAt])
+  @@index([idConversacion])
+}
+
+model Cliente {
+  id                          Int       @id @default(autoincrement())
+  nombreCompleto              String
+  telefono                    String?   @unique
+  correo                      String?   @unique
+  cedula                      String?   @unique
+  ruc                         String?   @unique
+  direccion                   String?
+  activo                      Boolean   @default(true)
+  esDatoPrueba                Boolean   @default(false)
+  fechaNacimiento             DateTime?
+  sexo                        String?
+  tipoPerfil                  String    @default("FARMACIA")
+  canalPreferido              String    @default("INTERNO") // INTERNO, WHATSAPP, EMAIL, SMS
+  consentimientoWhatsApp      Boolean   @default(false)
+  consentimientoEmail         Boolean   @default(false)
+  consentimientoSms           Boolean   @default(false)
+  consentimientoActualizadoEn DateTime?
+  puntosFidelidad             Int       @default(0)
+  nivelFidelidad              String    @default("BRONCE") // BRONCE, PLATA, ORO
+  saldoFavor                  Decimal   @default(0) @db.Decimal(10, 2)
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+
+  ventas               Venta[]
+  citas                Cita[]
+  atenciones           AtencionPodologica[]
+  recetas              Receta[]
+  datosClinicos        DatosClinicosPaciente?
+  examenes             ExamenPaciente[]
+  descuentos           DescuentoCliente[]
+  accesosPortal        AccesoPaciente[]
+  ventasPausadas       VentaPausada[]
+  comunicaciones       ComunicacionCliente[]
+  movimientosFidelidad MovimientoFidelizacion[]
+  cuentaCatalogo       CuentaCatalogo?
+
+  @@index([activo, tipoPerfil])
+}
+
+// ===== CATEGORÍA DE PRODUCTOS =====
+model CategoriaProducto {
+  id           Int      @id @default(autoincrement())
+  nombre       String   @unique
+  descripcion  String?
+  activo       Boolean  @default(true)
+  createdBy    Int?
+  esDatoPrueba Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  productos  Producto[]
+  descuentos DescuentoCategoria[]
+}
+
+// ===== PRODUCTOS (CATÁLOGO) =====
+enum UnidadBaseProducto {
+  UNIDAD
+  BOTELLA
+  FRASCO
+  SOBRE
+  TABLETA
+  CAPSULA
+}
+
+model Producto {
+  id                  Int                @id @default(autoincrement())
+  nombre              String             @unique
+  codigoBarras        String?            @unique
+  descripcion         String?
+  fechaVencimiento    DateTime? // Legacy field — now tracked per batch (Lote)
+  idCategoria         Int
+  categoria           CategoriaProducto  @relation(fields: [idCategoria], references: [id])
+  idLaboratorio       Int?
+  laboratorioRef      Laboratorio?       @relation(fields: [idLaboratorio], references: [id])
+  laboratorio         String? // Keep for legacy compatibility
+  concentracion       String?
+  formaPresentacion   String?
+  unidadBase          UnidadBaseProducto @default(UNIDAD)
+  unidadMedida        String? // "mg", "ml", "g", "unidad"
+  precioCompra        Decimal            @db.Decimal(10, 2) // Average cost — auto-calculated from purchases
+  precioVenta         Decimal            @db.Decimal(10, 2)
+  precioBlister       Decimal?           @db.Decimal(10, 2)
+  precioCaja          Decimal?           @db.Decimal(10, 2)
+  unidadesPorBlister  Int?
+  unidadesPorCaja     Int?
+  blísteresPorCaja   Int?
+  stockActual         Int                @default(0) // Computed from Lote totals — read-only in UI
+  stockMinimo         Int?
+  activo              Boolean            @default(true)
+  esServicio          Boolean            @default(false)
+  esDatoPrueba        Boolean            @default(false)
+  publicadoWeb        Boolean            @default(false)
+  ventaLibreWeb       Boolean            @default(false)
+  imagenWeb           String?
+  retiradoEn          DateTime?
+  idFormaFarmaceutica Int?
+  formaFarmaceutica   FormaFarmaceutica? @relation(fields: [idFormaFarmaceutica], references: [id])
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  detallesCompra      DetalleCompra[]
+  detallesVenta       DetalleVenta[]
+  proveedores         ProveedorProducto[]
+  lotes               Lote[]
+  movimientos         MovimientoInventario[]
+  devoluciones        DevolucionProveedor[]
+  detallesReceta      DetalleReceta[]
+  descuentos          DescuentoProducto[]
+  insumos             InsumoAtencion[]
+  detallesOrdenCompra DetalleOrdenCompra[]
+  lineasCatalogo      PedidoLineaCatalogo[]
+  ofertasCatalogo     OfertaCatalogo[]
+  resenasCatalogo     ResenaCatalogo[]
+  avisosCatalogo      AvisoReposicionCatalogo[]
+
+  @@index([activo, esServicio, stockActual])
+}
+
+// ===== PROVEEDORES =====
+model Proveedor {
+  id           Int      @id @default(autoincrement())
+  nombre       String   @unique
+  telefono     String?
+  correo       String?
+  direccion    String?
+  ruc          String?  @unique
+  contacto     String?
+  activo       Boolean  @default(true)
+  esDatoPrueba Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  compras       Compra[]
+  productos     ProveedorProducto[]
+  devoluciones  DevolucionProveedor[]
+  ordenesCompra OrdenCompra[]
+}
+
+// ===== CATÁLOGO PROVEEDOR-PRODUCTO =====
+model ProveedorProducto {
+  id                Int       @id @default(autoincrement())
+  idProveedor       Int
+  proveedor         Proveedor @relation(fields: [idProveedor], references: [id], onDelete: Cascade)
+  idProducto        Int
+  producto          Producto  @relation(fields: [idProducto], references: [id], onDelete: Cascade)
+  precioCompra      Decimal?  @db.Decimal(10, 2)
+  tiempoEntregaDias Int       @default(7)
+  createdAt         DateTime  @default(now())
+
+  @@unique([idProveedor, idProducto])
+}
+
+// ===== COMPRAS A PROVEEDORES =====
+model Compra {
+  id            Int       @id @default(autoincrement())
+  fecha         DateTime  @default(now())
+  fechaCompra   DateTime? // Actual invoice date (may differ from registration date)
+  numeroFactura String?
+  idProveedor   Int
+  proveedor     Proveedor @relation(fields: [idProveedor], references: [id])
+  total         Decimal   @db.Decimal(10, 2)
+  idUsuario     Int
+  usuario       Usuario   @relation(fields: [idUsuario], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  detalles      DetalleCompra[]
+  idOrdenCompra Int?
+  ordenCompra   OrdenCompra?    @relation(fields: [idOrdenCompra], references: [id], onDelete: SetNull)
+
+  @@index([idOrdenCompra])
+}
+
+// ===== ORDENES DE COMPRA (BORRADOR, APROBACION Y RECEPCIONES) =====
+model OrdenCompra {
+  id            Int       @id @default(autoincrement())
+  codigo        String    @unique
+  estado        String    @default("BORRADOR") // BORRADOR, APROBADA, PARCIAL, RECIBIDA, CANCELADA
+  idProveedor   Int
+  proveedor     Proveedor @relation(fields: [idProveedor], references: [id])
+  totalEstimado Decimal   @default(0) @db.Decimal(12, 2)
+  observaciones String?
+  idCreadoPor   Int
+  creadoPor     Usuario   @relation("OrdenCompraCreadaPor", fields: [idCreadoPor], references: [id])
+  idAprobadoPor Int?
+  aprobadoPor   Usuario?  @relation("OrdenCompraAprobadaPor", fields: [idAprobadoPor], references: [id], onDelete: SetNull)
+  aprobadaEn    DateTime?
+  recibidaEn    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  detalles DetalleOrdenCompra[]
+  compras  Compra[]
+
+  @@index([estado, createdAt])
+  @@index([idProveedor])
+}
+
+model DetalleOrdenCompra {
+  id                 Int         @id @default(autoincrement())
+  idOrdenCompra      Int
+  ordenCompra        OrdenCompra @relation(fields: [idOrdenCompra], references: [id], onDelete: Cascade)
+  idProducto         Int
+  producto           Producto    @relation(fields: [idProducto], references: [id])
+  cantidadSolicitada Int
+  cantidadRecibida   Int         @default(0)
+  costoUnitario      Decimal     @db.Decimal(10, 2)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@unique([idOrdenCompra, idProducto])
+  @@index([idProducto])
+}
+
+model DetalleCompra {
+  id               Int       @id @default(autoincrement())
+  idCompra         Int
+  compra           Compra    @relation(fields: [idCompra], references: [id], onDelete: Cascade)
+  idProducto       Int
+  producto         Producto  @relation(fields: [idProducto], references: [id])
+  cantidad         Int
+  precioUnitario   Decimal   @db.Decimal(10, 2)
+  subtotal         Decimal   @db.Decimal(10, 2)
+  lote             String? // Batch code from invoice
+  fechaVencimiento DateTime? // Expiration date of this batch
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  lotes Lote[]
+}
+
+// ===== LOTES (BATCH TRACKING) =====
+model Lote {
+  id               Int            @id @default(autoincrement())
+  idProducto       Int
+  producto         Producto       @relation(fields: [idProducto], references: [id], onDelete: Cascade)
+  codigoLote       String
+  fechaVencimiento DateTime?
+  stockInicial     Int            @default(0)
+  stockActual      Int            @default(0)
+  costoCompra      Decimal        @default(0) @db.Decimal(10, 2)
+  idDetalleCompra  Int?
+  detalleCompra    DetalleCompra? @relation(fields: [idDetalleCompra], references: [id], onDelete: SetNull)
+  activo           Boolean        @default(true)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  movimientos   MovimientoInventario[]
+  detallesVenta DetalleVentaLote[]
+  devoluciones  DevolucionProveedor[]
+
+  @@unique([idProducto, codigoLote])
+  @@index([idProducto])
+  @@index([fechaVencimiento])
+  @@index([activo, fechaVencimiento, stockActual])
+}
+
+// ===== MOVIMIENTOS DE INVENTARIO (KARDEX) =====
+model MovimientoInventario {
+  id              Int      @id @default(autoincrement())
+  idProducto      Int
+  producto        Producto @relation(fields: [idProducto], references: [id], onDelete: Cascade)
+  idLote          Int?
+  lote            Lote?    @relation(fields: [idLote], references: [id], onDelete: SetNull)
+  tipo            String // 'ENTRADA_COMPRA', 'SALIDA_VENTA', 'AJUSTE_POSITIVO', 'AJUSTE_NEGATIVO', 'DEVOLUCION', 'ELIMINACION'
+  cantidad        Int
+  stockResultante Int      @default(0)
+  costoUnitario   Decimal? @db.Decimal(10, 2)
+  referencia      String? // e.g. 'Compra #12', 'Venta #45', 'Ajuste: Inventario Físico'
+  observacion     String? // Motivo detallado del movimiento
+  idUsuario       Int?
+  usuario         Usuario? @relation(fields: [idUsuario], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+
+  devoluciones DevolucionProveedor[]
+
+  @@index([idProducto])
+  @@index([createdAt])
+  @@index([tipo, createdAt])
+}
+
+// ===== VENTAS DE FARMACIA =====
+model Venta {
+  id                    Int         @id @default(autoincrement())
+  fecha                 DateTime    @default(now())
+  idCliente             Int?
+  cliente               Cliente?    @relation(fields: [idCliente], references: [id])
+  total                 Decimal     @db.Decimal(10, 2)
+  metodoPago            String // "EFECTIVO", "TARJETA", "TRANSFERENCIA"
+  canalVenta            String      @default("FISICA") // FISICA, WEB
+  tarjetaUltimos4        String?     @db.VarChar(4)
+  titularTarjeta        String?     @db.VarChar(120)
+  nombrePodologo        String?
+  numeroReceta          String?
+  idUsuario             Int
+  usuario               Usuario     @relation(fields: [idUsuario], references: [id])
+  tipoComprobante       String      @default("RECIBO")
+  estado                String      @default("COMPLETADA")
+  estadoEntrega         String      @default("ENTREGADA") // ENTREGADA, LISTO_PARA_RETIRAR
+  montoRecibido         Decimal?    @db.Decimal(10, 2)
+  cambio                Decimal?    @db.Decimal(10, 2)
+  rucCliente            String?
+  idDescuento           Int?
+  descuento             Descuento?  @relation(fields: [idDescuento], references: [id])
+  descuentoTotal        Decimal?    @default(0) @db.Decimal(10, 2)
+  descuentoFidelizacion Decimal     @default(0) @db.Decimal(10, 2)
+  saldoAplicado         Decimal     @default(0) @db.Decimal(10, 2)
+  puntosGanados         Int         @default(0)
+  idReceta              Int?
+  receta                Receta?     @relation(fields: [idReceta], references: [id], onDelete: SetNull)
+  idCaja                Int?
+  caja                  CajaSesion? @relation(fields: [idCaja], references: [id], onDelete: SetNull)
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  detalles     DetalleVenta[]
+  devoluciones DevolucionVenta[]
+  pedidoCatalogo PedidoCatalogo?
+
+  @@index([idReceta])
+  @@index([idCaja])
+  @@index([fecha, estado])
+  @@index([estado, fecha])
+  @@index([canalVenta, metodoPago, fecha])
+}
+
+model DetalleVenta {
+  id             Int      @id @default(autoincrement())
+  idVenta        Int
+  venta          Venta    @relation(fields: [idVenta], references: [id], onDelete: Cascade)
+  idProducto     Int
+  producto       Producto @relation(fields: [idProducto], references: [id])
+  cantidad       Int
+  precioUnitario Decimal  @db.Decimal(10, 2)
+  subtotal       Decimal  @db.Decimal(10, 2)
+  descuentoLinea Decimal? @default(0) @db.Decimal(10, 2)
+  tipoUnidad     String   @default("UNIDAD")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  lotes        DetalleVentaLote[]
+  devoluciones DetalleDevolucionVenta[]
+
+  @@index([idVenta])
+  @@index([idProducto])
+}
+
+// ===== VENTAS PAUSADAS (SIN MOVIMIENTO DE INVENTARIO) =====
+model VentaPausada {
+  id           Int       @id @default(autoincrement())
+  titulo       String
+  payload      Json
+  estado       String    @default("PAUSADA") // PAUSADA, RECUPERADA, CANCELADA
+  idCliente    Int?
+  cliente      Cliente?  @relation(fields: [idCliente], references: [id], onDelete: SetNull)
+  idUsuario    Int
+  usuario      Usuario   @relation(fields: [idUsuario], references: [id])
+  recuperadaEn DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([estado, updatedAt])
+  @@index([idUsuario, estado])
+}
+
+// ===== DEVOLUCIONES Y CAMBIOS DE VENTAS =====
+model DevolucionVenta {
+  id              Int      @id @default(autoincrement())
+  idempotencyKey  String   @unique
+  idVenta         Int
+  venta           Venta    @relation(fields: [idVenta], references: [id])
+  tipo            String   @default("DEVOLUCION") // DEVOLUCION, CAMBIO
+  motivo          String
+  observacion     String?
+  reintegrarStock Boolean  @default(false)
+  total           Decimal  @db.Decimal(10, 2)
+  creditoGenerado Decimal  @default(0) @db.Decimal(10, 2)
+  estado          String   @default("COMPLETADA")
+  idUsuario       Int
+  usuario         Usuario  @relation(fields: [idUsuario], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  detalles DetalleDevolucionVenta[]
+
+  @@index([idVenta, createdAt])
+  @@index([tipo, estado])
+}
+
+model DetalleDevolucionVenta {
+  id                Int             @id @default(autoincrement())
+  idDevolucionVenta Int
+  devolucionVenta   DevolucionVenta @relation(fields: [idDevolucionVenta], references: [id], onDelete: Cascade)
+  idDetalleVenta    Int
+  detalleVenta      DetalleVenta    @relation(fields: [idDetalleVenta], references: [id])
+  cantidad          Int
+  cantidadBase      Int
+  monto             Decimal         @db.Decimal(10, 2)
+  lotes             Json?
+  createdAt         DateTime        @default(now())
+
+  @@index([idDetalleVenta])
+}
+
+// ===== COMUNICACIONES Y CONSENTIMIENTO =====
+model ComunicacionCliente {
+  id          Int       @id @default(autoincrement())
+  idCliente   Int
+  cliente     Cliente   @relation(fields: [idCliente], references: [id], onDelete: Cascade)
+  tipo        String // RECETA_PENDIENTE, RECETA_LISTA, CITA_PROXIMA, RECOMPRA, PEDIDO_LISTO
+  canal       String // WHATSAPP, EMAIL, SMS
+  destino     String
+  asunto      String?
+  mensaje     String
+  estado      String    @default("PENDIENTE") // PENDIENTE, ENVIADO, ENTREGADO, FALLIDO, SIN_INTEGRACION
+  proveedorId String?
+  resultado   String?
+  idUsuario   Int
+  usuario     Usuario   @relation(fields: [idUsuario], references: [id])
+  enviadoEn   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([idCliente, createdAt])
+  @@index([estado, createdAt])
+}
+
+// ===== FIDELIZACION Y SALDO A FAVOR =====
+model MovimientoFidelizacion {
+  id         Int      @id @default(autoincrement())
+  idCliente  Int
+  cliente    Cliente  @relation(fields: [idCliente], references: [id], onDelete: Cascade)
+  tipo       String // PUNTOS_VENTA, USO_SALDO, CREDITO_CAMBIO, AJUSTE
+  puntos     Int      @default(0)
+  monto      Decimal  @default(0) @db.Decimal(10, 2)
+  idVenta    Int?
+  referencia String?
+  idUsuario  Int
+  usuario    Usuario  @relation(fields: [idUsuario], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@index([idCliente, createdAt])
+  @@index([idVenta])
+}
+
+// ===== AUDITORÍA =====
+model AuditoriaLog {
+  id              Int      @id @default(autoincrement())
+  accion          String // ej. "CREAR_PRODUCTO", "ACTUALIZAR_STOCK", "NUEVA_VENTA"
+  entidad         String // ej. "Producto", "Venta"
+  entidadId       Int? // ID del registro modificado
+  detalles        String? // JSON con detalles
+  modulo          String   @default("FARMACIA")
+  idUsuario       Int?
+  usuario         Usuario? @relation(fields: [idUsuario], references: [id])
+  datosAnteriores Json?
+  datosNuevos     Json?
+  ip              String?
+  motivo          String?
+  createdAt       DateTime @default(now())
+}
+
+// ===== RECUPERACIÓN DE CONTRASEÑA =====
+model PasswordResetToken {
+  id               Int      @id @default(autoincrement())
+  correo           String
+  tokenHash        String   @unique // SHA-256 hash del código de 6 dígitos
+  expiracion       DateTime
+  usado            Boolean  @default(false)
+  intentosFallidos Int      @default(0) // Anti brute-force: max 5 intentos
+  ipOrigen         String? // IP desde la cual se solicitó
+  createdAt        DateTime @default(now())
+
+  @@index([correo])
+  @@index([tokenHash])
+}
+
+// ===== RATE LIMITING DE RESET DE CONTRASEÑA =====
+model PasswordResetRequest {
+  id        Int      @id @default(autoincrement())
+  correo    String
+  ip        String?
+  exitoso   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([correo, createdAt])
+  @@index([ip, createdAt])
+}
+
+// ===== AUDITORÍA TRANSACCIONAL DML =====
+model Auditoria {
+  id              Int      @id @default(autoincrement())
+  usuario         String   @db.VarChar(255)
+  fecha           DateTime @default(now()) @db.Date
+  hora            DateTime @default(now()) @db.Time
+  accion          String   @db.VarChar(50)
+  modulo          String   @db.VarChar(100)
+  ip              String?  @db.VarChar(50)
+  datosAnteriores Json?    @map("datos_anteriores")
+  datosNuevos     Json?    @map("datos_nuevos")
+
+  @@map("Auditoria")
+}
+
+// ===== DETALLE VENTA LOTE =====
+model DetalleVentaLote {
+  id             Int          @id @default(autoincrement())
+  idDetalleVenta Int
+  detalleVenta   DetalleVenta @relation(fields: [idDetalleVenta], references: [id], onDelete: Cascade)
+  idLote         Int
+  lote           Lote         @relation(fields: [idLote], references: [id], onDelete: Cascade)
+  cantidad       Int
+  createdAt      DateTime     @default(now())
+
+  @@unique([idDetalleVenta, idLote])
+  @@index([idDetalleVenta])
+  @@index([idLote])
+}
+
+// ===== DEVOLUCIÓN A PROVEEDOR =====
+model DevolucionProveedor {
+  id                     Int                   @id @default(autoincrement())
+  idempotencyKey         String                @unique
+  idProducto             Int
+  producto               Producto              @relation(fields: [idProducto], references: [id], onDelete: Cascade)
+  idLote                 Int
+  lote                   Lote                  @relation(fields: [idLote], references: [id], onDelete: Cascade)
+  idProveedor            Int?
+  proveedor              Proveedor?            @relation(fields: [idProveedor], references: [id], onDelete: SetNull)
+  cantidad               Int
+  motivo                 String // VENCIDO, PRÓXIMO_A_VENCER, DAÑADO, DEFECTUOSO, RETIRO_DE_LABORATORIO, ERROR_DE_COMPRA, OTRO
+  observacion            String?
+  estado                 String                @default("COMPLETADA") // COMPLETADA, ANULADA
+  idMovimientoInventario Int?
+  movimientoInventario   MovimientoInventario? @relation(fields: [idMovimientoInventario], references: [id], onDelete: SetNull)
+  idUsuario              Int
+  usuario                Usuario               @relation(fields: [idUsuario], references: [id])
+  fecha                  DateTime              @default(now())
+  motivoAnulacion        String?
+  esDatoPrueba           Boolean               @default(false)
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+}
+
+// ===== CITA CLÍNICA =====
+model Cita {
+  id           Int                 @id @default(autoincrement())
+  idCliente    Int
+  cliente      Cliente             @relation(fields: [idCliente], references: [id], onDelete: Cascade)
+  idPodologo   Int?
+  podologo     Usuario?            @relation(fields: [idPodologo], references: [id], onDelete: SetNull)
+  fecha        DateTime
+  motivo       String?
+  estado       String              @default("PENDIENTE") // PENDIENTE, CONFIRMADA, EN_PROGRESO, COMPLETADA, CANCELADA, NO_SHOW, REPROGRAMADA
+  duracion     Int                 @default(0) // Compatibilidad histórica; las nuevas citas solo tienen hora de inicio.
+  esDatoPrueba Boolean             @default(false)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  atencion     AtencionPodologica?
+
+  @@index([estado, fecha])
+  @@index([idCliente, fecha])
+  @@index([idPodologo, fecha])
+}
+
+// ===== ATENCIÓN PODOLÓGICA (SOAP) =====
+model AtencionPodologica {
+  id           Int                   @id @default(autoincrement())
+  idCita       Int?                  @unique
+  cita         Cita?                 @relation(fields: [idCita], references: [id], onDelete: SetNull)
+  idCliente    Int
+  cliente      Cliente               @relation(fields: [idCliente], references: [id], onDelete: Cascade)
+  idUsuario    Int
+  usuario      Usuario               @relation(fields: [idUsuario], references: [id])
+  idServicio   Int?
+  servicio     ServicioPodologia?    @relation(fields: [idServicio], references: [id], onDelete: SetNull)
+  fecha        DateTime              @default(now())
+  subjetivo    String                @db.Text
+  objetivo     String                @db.Text
+  analisis     String                @db.Text
+  plan         String                @db.Text
+  esDatoPrueba Boolean               @default(false)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  receta       Receta?
+  diagnosticos DiagnosticoAtencion[]
+  tratamientos TratamientoAtencion[]
+  insumos      InsumoAtencion[]
+
+  @@index([fecha])
+}
+
+// ===== RECETA CLÍNICA =====
+model Receta {
+  id               Int                @id @default(autoincrement())
+  codigoReceta     String             @unique
+  idAtencion       Int                @unique
+  atencion         AtencionPodologica @relation(fields: [idAtencion], references: [id], onDelete: Cascade)
+  idCliente        Int
+  cliente          Cliente            @relation(fields: [idCliente], references: [id], onDelete: Cascade)
+  idUsuario        Int
+  usuario          Usuario            @relation(fields: [idUsuario], references: [id])
+  estado           String             @default("EMITIDA") // BORRADOR, EMITIDA, USADA_PARCIALMENTE, USADA_COMPLETAMENTE, ANULADA, VENCIDA
+  fechaVencimiento DateTime?
+  observaciones    String?            @db.Text
+  esDatoPrueba     Boolean            @default(false)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  detalles         DetalleReceta[]
+  ventas           Venta[]
+
+  @@index([estado, fechaVencimiento])
+  @@index([idCliente, createdAt])
+}
+
+// ===== DETALLE DE RECETA =====
+model DetalleReceta {
+  id                Int      @id @default(autoincrement())
+  idReceta          Int
+  receta            Receta   @relation(fields: [idReceta], references: [id], onDelete: Cascade)
+  idProducto        Int
+  producto          Producto @relation(fields: [idProducto], references: [id])
+  cantidad          Int
+  cantidadFacturada Int      @default(0)
+  indicaciones      String?  @db.Text
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+// ===== LABORATORIOS =====
+model Laboratorio {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @unique
+  pais          String?
+  direccion     String?
+  telefono      String?
+  correo        String?
+  contacto      String?
+  activo        Boolean  @default(true)
+  observaciones String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  productos Producto[]
+}
+
+// ===== DATOS CLÍNICOS DEL PACIENTE =====
+model DatosClinicosPaciente {
+  id                    Int      @id @default(autoincrement())
+  idCliente             Int      @unique
+  cliente               Cliente  @relation(fields: [idCliente], references: [id], onDelete: Cascade)
+  tipoSangre            String?  @db.VarChar(10)
+  antecedentes          String?  @db.Text
+  alergias              String?  @db.Text
+  observacionesClinicas String?  @db.Text
+  diagnosticoGeneral    String?  @db.Text
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+// ===== SERVICIOS DE PODOLOGÍA =====
+model ServicioPodologia {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @unique
+  descripcion   String?  @db.Text
+  precio        Decimal  @db.Decimal(10, 2)
+  duracion      Int? // en minutos
+  activo        Boolean  @default(true)
+  esDatoPrueba  Boolean  @default(false)
+  observaciones String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  atenciones AtencionPodologica[]
+}
+
+// ===== CATÁLOGO CLÍNICO: DIAGNÓSTICOS =====
+model Diagnostico {
+  id           Int                   @id @default(autoincrement())
+  codigo       String?               @unique // Opcional: código CIE-10 (ej: B35.1)
+  nombre       String                @unique
+  descripcion  String?               @db.Text
+  activo       Boolean               @default(true)
+  esDatoPrueba Boolean               @default(false)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  atenciones   DiagnosticoAtencion[]
+}
+
+model DiagnosticoAtencion {
+  idAtencion    Int
+  atencion      AtencionPodologica @relation(fields: [idAtencion], references: [id], onDelete: Cascade)
+  idDiagnostico Int
+  diagnostico   Diagnostico        @relation(fields: [idDiagnostico], references: [id], onDelete: Cascade)
+
+  @@id([idAtencion, idDiagnostico])
+  @@index([idAtencion])
+  @@index([idDiagnostico])
+}
+
+// ===== CATÁLOGO CLÍNICO: TRATAMIENTOS =====
+model Tratamiento {
+  id           Int                   @id @default(autoincrement())
+  nombre       String                @unique
+  descripcion  String?               @db.Text
+  activo       Boolean               @default(true)
+  esDatoPrueba Boolean               @default(false)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  atenciones   TratamientoAtencion[]
+}
+
+model TratamientoAtencion {
+  idAtencion    Int
+  atencion      AtencionPodologica @relation(fields: [idAtencion], references: [id], onDelete: Cascade)
+  idTratamiento Int
+  tratamiento   Tratamiento        @relation(fields: [idTratamiento], references: [id], onDelete: Cascade)
+
+  @@id([idAtencion, idTratamiento])
+  @@index([idAtencion])
+  @@index([idTratamiento])
+}
+
+// ===== INSUMOS CONSUMIDOS EN ATENCIÓN =====
+model InsumoAtencion {
+  id         Int                @id @default(autoincrement())
+  idAtencion Int
+  atencion   AtencionPodologica @relation(fields: [idAtencion], references: [id], onDelete: Cascade)
+  idProducto Int
+  producto   Producto           @relation(fields: [idProducto], references: [id], onDelete: Cascade)
+  cantidad   Int
+  createdAt  DateTime           @default(now())
+
+  @@index([idAtencion])
+  @@index([idProducto])
+}
+
+// ===== SISTEMA DE DESCUENTOS =====
+model Descuento {
+  id                Int       @id @default(autoincrement())
+  nombre            String    @default("Descuento")
+  descripcion       String?
+  tipoAplicacion    String    @default("VENTA_GENERAL") // "PRODUCTO", "CATEGORIA", "CLIENTE", "VENTA_GENERAL"
+  tipoValor         String    @default("PORCENTAJE") // "PORCENTAJE", "MONTO_FIJO"
+  tipo              String? // legacy compatibility
+  valor             Decimal   @db.Decimal(10, 2)
+  motivo            String
+  fechaInicio       DateTime?
+  fechaFin          DateTime?
+  montoMinimoCompra Decimal?  @db.Decimal(10, 2)
+  montoMinimo       Decimal?  @db.Decimal(10, 2) // legacy compatibility
+  maxDescuento      Decimal?  @db.Decimal(10, 2)
+  cantidadMinima    Int       @default(0)
+  limiteUso         Int?
+  usosActuales      Int       @default(0)
+  esAcumulable      Boolean   @default(false)
+  activo            Boolean   @default(true)
+  estado            String    @default("ACTIVO") // legacy compatibility
+  idUsuario         Int
+  usuario           Usuario   @relation(fields: [idUsuario], references: [id])
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  ventas     Venta[]
+  productos  DescuentoProducto[]
+  categorias DescuentoCategoria[]
+  clientes   DescuentoCliente[]
+}
+
+// ===== EXÁMENES DE PACIENTES =====
+model ExamenPaciente {
+  id               Int       @id @default(autoincrement())
+  idPaciente       Int
+  paciente         Cliente   @relation(fields: [idPaciente], references: [id], onDelete: Cascade)
+  nombre           String
+  tipo             String // LABORATORIO, IMAGEN, FUNCIONAL, BIOPSIA, OTRO
+  fechaExamen      DateTime
+  resultado        String?   @db.Text
+  interpretacion   String?   @db.Text
+  observaciones    String?   @db.Text
+  archivoUrl       String?
+  archivoNombre    String?
+  archivoTipo      String? // MIME type
+  registradoPor    Int
+  registrador      Usuario   @relation(fields: [registradoPor], references: [id])
+  activo           Boolean   @default(true)
+  esDatoPrueba     Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+  autorizadoPortal Boolean   @default(false)
+
+  @@index([idPaciente])
+  @@index([fechaExamen])
+  @@index([tipo])
+}
+
+// ===== CAJA =====
+model CajaSesion {
+  id                Int       @id @default(autoincrement())
+  idUsuario         Int
+  usuario           Usuario   @relation(fields: [idUsuario], references: [id])
+  estado            String    @default("ABIERTA") // ABIERTA, CERRADA, DIFERENCIA_RESUELTA
+  abiertaEn         DateTime  @default(now())
+  cerradaEn         DateTime?
+  montoInicial      Decimal   @db.Decimal(10, 2)
+  montoFinalContado Decimal?  @db.Decimal(10, 2)
+  montoEsperado     Decimal?  @db.Decimal(10, 2)
+  diferencia        Decimal?  @db.Decimal(10, 2)
+  observacionCierre String?
+  resueltaPor       Int?
+  resueltaEn        DateTime?
+  resolucion        String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  ventas      Venta[]
+  movimientos CajaMovimiento[]
+
+  @@index([idUsuario, estado])
+  @@index([abiertaEn])
+  @@index([estado, cerradaEn])
+}
+
+model CajaMovimiento {
+  id        Int        @id @default(autoincrement())
+  idCaja    Int
+  caja      CajaSesion @relation(fields: [idCaja], references: [id], onDelete: Cascade)
+  tipo      String // RETIRO, GASTO, INGRESO
+  monto     Decimal    @db.Decimal(10, 2)
+  concepto  String
+  idUsuario Int
+  usuario   Usuario    @relation(fields: [idUsuario], references: [id])
+  createdAt DateTime   @default(now())
+
+  @@index([idCaja, createdAt])
+}
+
+// Token temporal con hash SHA-256. El token en claro nunca se almacena.
+model AccesoPaciente {
+  id                Int       @id @default(autoincrement())
+  tokenHash         String    @unique
+  idCliente         Int
+  cliente           Cliente   @relation(fields: [idCliente], references: [id], onDelete: Cascade)
+  creadoPor         Int
+  creador           Usuario   @relation(fields: [creadoPor], references: [id])
+  expiracion        DateTime
+  revocado          Boolean   @default(false)
+  incluirResultados Boolean   @default(false)
+  ultimoAcceso      DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([idCliente, expiracion])
+  @@index([expiracion, revocado])
+  @@index([creadoPor, createdAt])
+}
+
+// Cuenta del catálogo público. La cédula pendiente no autoriza leer ventas.
+model CuentaCatalogo {
+  id                String    @id @default(cuid())
+  correo            String    @unique
+  cedulaNormalizada String
+  nombreIngresado   String
+  idCliente         Int?      @unique
+  cliente           Cliente?  @relation(fields: [idCliente], references: [id], onDelete: SetNull)
+  passwordHash      String?
+  correoVerificadoEn DateTime?
+  consentimientoEn  DateTime
+  activa            Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  sesiones          SesionCatalogo[]
+  pedidos           PedidoCatalogo[]
+  reclamos          ReclamoVentaCatalogo[]
+  resenas           ResenaCatalogo[]
+  avisosReposicion  AvisoReposicionCatalogo[]
+
+  @@index([cedulaNormalizada])
+}
+
+model CodigoAccesoCatalogo {
+  id                String    @id @default(cuid())
+  correo            String
+  cedulaNormalizada String
+  nombreIngresado   String
+  ipHash            String?
+  codigoHash        String
+  venceEn           DateTime
+  intentos          Int       @default(0)
+  consumidoEn       DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([correo, createdAt])
+  @@index([ipHash, createdAt])
+  @@index([venceEn])
+}
+
+model SesionCatalogo {
+  id        String         @id @default(cuid())
+  cuentaId  String
+  cuenta    CuentaCatalogo @relation(fields: [cuentaId], references: [id], onDelete: Cascade)
+  tokenHash String         @unique
+  venceEn   DateTime
+  createdAt DateTime       @default(now())
+
+  @@index([cuentaId, venceEn])
+}
+
+model PedidoCatalogo {
+  id              String              @id @default(cuid())
+  solicitudId     String              @unique
+  cuentaId        String?
+  cuenta          CuentaCatalogo?     @relation(fields: [cuentaId], references: [id], onDelete: Restrict)
+  nombreRetiro    String?
+  invitadoHash    String?
+  metodoPago      String?
+  tarjetaUltimos4 String?             @db.VarChar(4)
+  titularTarjeta  String?             @db.VarChar(120)
+  listoEn         DateTime?
+  estado          String              @default("SOLICITADO")
+  total           Decimal             @db.Decimal(10, 2)
+  reservadoHasta  DateTime?
+  ventaId         Int?                @unique
+  venta           Venta?              @relation(fields: [ventaId], references: [id], onDelete: SetNull)
+  lineas          PedidoLineaCatalogo[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([estado, createdAt])
+  @@index([cuentaId, createdAt])
+}
+
+model IntentoAccesoCatalogo {
+  id        String   @id @default(cuid())
+  clave     String
+  createdAt DateTime @default(now())
+
+  @@index([clave, createdAt])
+}
+
+model PedidoLineaCatalogo {
+  id             String         @id @default(cuid())
+  pedidoId       String
+  pedido         PedidoCatalogo @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  idProducto     Int
+  producto       Producto       @relation(fields: [idProducto], references: [id])
+  tipoUnidad     String
+  cantidad       Int
+  unidades       Int
+  precioUnitario Decimal        @db.Decimal(10, 2)
+  subtotal       Decimal        @db.Decimal(10, 2)
+}
+
+model OfertaCatalogo {
+  id          Int      @id @default(autoincrement())
+  productoId  Int
+  producto    Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  presentacion String
+  precio      Decimal  @db.Decimal(10, 2)
+  inicio      DateTime
+  fin         DateTime
+  activa      Boolean  @default(true)
+
+  @@index([productoId, activa, inicio, fin])
+}
+
+model ColeccionCatalogo {
+  id          Int     @id @default(autoincrement())
+  titulo      String
+  productoIds Int[]
+  orden       Int     @default(0)
+  visible     Boolean @default(true)
+}
+
+model RetiroCatalogo {
+  id        Int    @id @default(1)
+  direccion String
+  horario   String
+  mapa      String?
+}
+
+model ResenaCatalogo {
+  id         Int            @id @default(autoincrement())
+  cuentaId   String
+  cuenta     CuentaCatalogo @relation(fields: [cuentaId], references: [id], onDelete: Cascade)
+  productoId Int
+  producto   Producto       @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  estrellas  Int
+  comentario String
+  estado     String         @default("PENDIENTE")
+  createdAt  DateTime       @default(now())
+
+  @@unique([cuentaId, productoId])
+  @@index([productoId, estado, createdAt])
+  @@index([estado, createdAt])
+}
+
+model AvisoReposicionCatalogo {
+  id           Int            @id @default(autoincrement())
+  cuentaId     String
+  cuenta       CuentaCatalogo @relation(fields: [cuentaId], references: [id], onDelete: Cascade)
+  productoId   Int
+  producto     Producto       @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  presentacion String
+  enviadoEn    DateTime?
+  intentoEn    DateTime?
+  createdAt    DateTime       @default(now())
+
+  @@unique([cuentaId, productoId, presentacion])
+  @@index([enviadoEn, intentoEn])
+}
+
+model ReclamoVentaCatalogo {
+  id             String         @id @default(cuid())
+  cuentaId       String
+  cuenta         CuentaCatalogo @relation(fields: [cuentaId], references: [id], onDelete: Cascade)
+  numeroRecibo   Int
+  fechaCompra    DateTime?
+  estado         String         @default("PENDIENTE")
+  notaRevision   String?
+  revisadoPor    Int?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([estado, createdAt])
+  @@unique([cuentaId, numeroRecibo])
+}
+
+model FormaFarmaceutica {
+  id          Int      @id @default(autoincrement())
+  nombre      String   @unique
+  descripcion String?
+  activo      Boolean  @default(true)
+  orden       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  productos Producto[]
+}
+
+model DescuentoProducto {
+  id          Int       @id @default(autoincrement())
+  idDescuento Int
+  descuento   Descuento @relation(fields: [idDescuento], references: [id], onDelete: Cascade)
+  idProducto  Int
+  producto    Producto  @relation(fields: [idProducto], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([idDescuento, idProducto])
+  @@index([idDescuento])
+  @@index([idProducto])
+}
+
+model DescuentoCategoria {
+  id          Int               @id @default(autoincrement())
+  idDescuento Int
+  descuento   Descuento         @relation(fields: [idDescuento], references: [id], onDelete: Cascade)
+  idCategoria Int
+  categoria   CategoriaProducto @relation(fields: [idCategoria], references: [id], onDelete: Cascade)
+  createdAt   DateTime          @default(now())
+
+  @@unique([idDescuento, idCategoria])
+  @@index([idDescuento])
+  @@index([idCategoria])
+}
+
+model DescuentoCliente {
+  id          Int       @id @default(autoincrement())
+  idDescuento Int
+  descuento   Descuento @relation(fields: [idDescuento], references: [id], onDelete: Cascade)
+  idCliente   Int
+  cliente     Cliente   @relation(fields: [idCliente], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([idDescuento, idCliente])
+  @@index([idDescuento])
+  @@index([idCliente])
+}
